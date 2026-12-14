@@ -1,16 +1,16 @@
+%global wayland_protocols_version 1.49
+
 Name:           egl-wayland
 Version:        1.1.24
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        EGLStream-based Wayland external platform
 License:        MIT
 URL:            https://github.com/NVIDIA/%{name}
 
 Source0:        %{url}/archive/%{version}/%{name}-%{version}.tar.gz
 
-# Bundle missing Wayland Protocols:
-Source1:        https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/1.45/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml
-Source2:        https://gitlab.freedesktop.org/wayland/wayland-protocols/-/raw/1.49/stable/linux-dmabuf/linux-dmabuf-v1.xml
-Patch0:         %{name}-missing-protocols.patch
+# Wayland protocols are too old on RHEL 8/9:
+Source1:        https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/%{wayland_protocols_version}/downloads/wayland-protocols-%{wayland_protocols_version}.tar.xz
 
 BuildRequires:  cmake
 BuildRequires:  meson
@@ -20,7 +20,6 @@ BuildRequires:  pkgconfig(eglexternalplatform) >= 1.1
 BuildRequires:  pkgconfig(libdrm)
 BuildRequires:  pkgconfig(wayland-client)
 BuildRequires:  pkgconfig(wayland-egl-backend) >= 3
-BuildRequires:  pkgconfig(wayland-protocols)
 BuildRequires:  pkgconfig(wayland-scanner)
 BuildRequires:  pkgconfig(wayland-server)
 
@@ -48,11 +47,19 @@ EGL drivers that support the external platform mechanism.
 This package contains development files.
 
 %prep
-%autosetup -p1
+%autosetup -a 1
 
-cp %{SOURCE1} %{SOURCE2} src/
+mkdir pkgconfig
+cat > pkgconfig/wayland-protocols.pc << EOF
+pkgdatadir=$(pwd)/wayland-protocols-%{wayland_protocols_version}
+
+Name: Wayland Protocols
+Description: Wayland protocol files
+Version: %{wayland_protocols_version}
+EOF
 
 %build
+export PKG_CONFIG_PATH=$(pwd)/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
 %meson
 %meson_build
 
@@ -74,6 +81,9 @@ find %{buildroot} -name '*.la' -delete
 %{_libdir}/pkgconfig/wayland-eglstream.pc
 
 %changelog
+* Mon Dec 14 2026 Simone Caronni <negativo17@gmail.com> - 1.1.24-2
+- Bundle wayland-protocols 1.49 instead of single protocol files.
+
 * Thu Oct 08 2026 Simone Caronni <negativo17@gmail.com> - 1.1.24-1
 - Update to 1.1.24.
 
